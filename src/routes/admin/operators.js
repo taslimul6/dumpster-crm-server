@@ -11,7 +11,7 @@ async function endSessions(userId) {
 }
 
 router.get("/", async (req, res) => {
-  const list = await users.find({ role: "operator" }).sort({ name: 1 }).toArray();
+  const list = await users.find({ role: "operator" }).sort({ name: 1 });
   res.json(list.map(view));
 });
 
@@ -19,9 +19,8 @@ router.get("/:id", async (req, res) => {
   const user = await find(req.params.id);
   if (!user) return res.status(404).json({ error: "Operator not found." });
   const assigned = await requests
-    .find({ operatorId: String(user._id) }, { projection: { "items.image": 0, proofImage: 0 } })
-    .sort({ createdAt: -1 })
-    .toArray();
+    .find({ operatorId: String(user._id) }, { "items.image": 0, proofImage: 0 })
+    .sort({ createdAt: -1 });
   res.json({
     ...view(user),
     requests: assigned,

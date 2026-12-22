@@ -2,7 +2,7 @@ const router = require("express").Router();
 const { notifications } = require("../db");
 
 router.get("/", async (req, res) => {
-  res.json(await notifications.find({ userId: req.user.id, read: false }).sort({ createdAt: -1 }).limit(20).toArray());
+  res.json(await notifications.find({ userId: req.user.id, read: false }).sort({ createdAt: -1 }).limit(20));
 });
 
 router.patch("/read", async (req, res) => {

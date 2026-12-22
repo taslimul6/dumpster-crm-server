@@ -12,14 +12,14 @@ const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const sameName = (name) => ({ name: { $regex: `^${escape(name)}$`, $options: "i" } });
 
 router.get("/", async (req, res) => {
-  res.json(await areas.find().sort({ name: 1 }).toArray());
+  res.json(await areas.find().sort({ name: 1 }));
 });
 
 router.post("/", async (req, res) => {
   const area = parse(req.body);
   if (!area.name || !area.city) return res.status(400).json({ error: "Area name and city are required." });
   if (await areas.findOne(sameName(area.name))) return res.status(409).json({ error: "This area already exists." });
-  await areas.insertOne(area);
+  await areas.create(area);
   res.status(201).json({ ok: true });
 });
 

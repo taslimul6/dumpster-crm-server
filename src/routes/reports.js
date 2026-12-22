@@ -3,7 +3,7 @@ const { reports } = require("../db");
 const { text } = require("../validate");
 
 router.get("/", async (req, res) => {
-  res.json(await reports.find({ userId: req.user.id }).sort({ createdAt: -1 }).toArray());
+  res.json(await reports.find({ userId: req.user.id }).sort({ createdAt: -1 }));
 });
 
 router.post("/", async (req, res) => {
@@ -19,7 +19,7 @@ router.post("/", async (req, res) => {
     status: "open",
     createdAt: new Date(),
   };
-  const { insertedId } = await reports.insertOne(record);
+  const { _id: insertedId } = await reports.create(record);
   res.status(201).json({ ...record, _id: insertedId });
 });
 

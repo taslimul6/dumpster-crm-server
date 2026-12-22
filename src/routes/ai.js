@@ -8,8 +8,8 @@ const recent = new Map(); // userId -> request times, to protect the API quota
 
 async function systemInstruction() {
   const [types, places] = await Promise.all([
-    categories.find({ active: true }).sort({ order: 1 }).toArray(),
-    areas.find({ active: true }).sort({ name: 1 }).toArray(),
+    categories.find({ active: true }).sort({ order: 1 }),
+    areas.find({ active: true }).sort({ name: 1 }),
   ]);
   return `You are the Waste Management Assistant of EcoCollect, a waste collection and recycling platform in Bangladesh.
 Help customers with waste categories, choosing the right category for an item, how plastic, paper, glass and metal are recycled, waste reduction tips, general recycling questions, and how to use this platform.

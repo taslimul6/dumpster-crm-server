@@ -15,8 +15,7 @@ router.get("/", async (req, res) => {
             disposedKg: { $sum: "$sorting.disposedKg" },
           },
         },
-      ])
-      .toArray(),
+      ]),
     requests.countDocuments({ status: { $nin: ["CANCELLED", "REJECTED"] } }),
   ]);
   res.json({ totalRequests, byCategory });

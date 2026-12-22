@@ -40,17 +40,4 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.expose ? err.message : err.status ? "Bad request." : "Server error." });
 });
 
-// Emails must stay unique even if two sign-ups arrive at the same moment.
-const { db, requests, payments } = require("./db");
-Promise.all([
-  db.collection("user").createIndex({ email: 1 }, { unique: true }),
-  requests.createIndex({ requestNumber: 1 }, { unique: true }),
-  // Many attempts per request are kept, but only one can be PAID.
-  payments.dropIndex("requestId_1").catch(() => {}).then(() => payments.createIndex(
-    { requestId: 1 },
-    { name: "one_paid_per_request", unique: true, partialFilterExpression: { status: "PAID" } },
-  )),
-  payments.createIndex({ transactionId: 1 }, { unique: true }),
-]).catch((err) => console.error("Could not create indexes:", err.message));
-
 app.listen(PORT, () => console.log(`Server listening on http://localhost:${PORT}`));

@@ -9,7 +9,7 @@ router.use("/areas", require("./admin/areas"));
 router.use("/requests", require("./admin/requests"));
 
 router.get("/reports", async (req, res) => {
-  res.json(await reports.find().sort({ createdAt: -1 }).limit(500).toArray());
+  res.json(await reports.find().sort({ createdAt: -1 }).limit(500));
 });
 
 router.patch("/reports/:id", async (req, res) => {

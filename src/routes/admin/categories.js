@@ -24,7 +24,7 @@ function parse(body = {}) {
 }
 
 router.get("/", async (req, res) => {
-  res.json(await categories.find().sort({ order: 1, name: 1 }).toArray());
+  res.json(await categories.find().sort({ order: 1, name: 1 }));
 });
 
 router.post("/", async (req, res) => {
@@ -35,7 +35,7 @@ router.post("/", async (req, res) => {
   if (!slug) return res.status(400).json({ error: "Use letters or numbers in the name." });
   if (await categories.findOne({ slug })) return res.status(409).json({ error: "A category with this name already exists." });
   fields.image = await upload(fields.image, "categories");
-  await categories.insertOne({ ...fields, slug, tip: "", order: await categories.countDocuments() });
+  await categories.create({ ...fields, slug, tip: "", order: await categories.countDocuments() });
   res.status(201).json({ ok: true });
 });
 

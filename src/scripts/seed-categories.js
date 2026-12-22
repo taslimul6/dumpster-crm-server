@@ -125,7 +125,6 @@ const starters = [
 ];
 
 (async () => {
-  await categories.createIndex({ slug: 1 }, { unique: true });
   for (const doc of starters) {
     await categories.updateOne({ slug: doc.slug }, { $setOnInsert: doc }, { upsert: true });
   }

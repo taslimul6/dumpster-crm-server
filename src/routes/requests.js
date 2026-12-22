@@ -1,6 +1,6 @@
 const router = require("express").Router();
 const { randomBytes } = require("crypto");
-const { areas, categories, requests, db } = require("../db");
+const { areas, categories, requests, users } = require("../db");
 const { STATUS, CANCELLABLE, changeStatus } = require("../status");
 const { text, toId, validImage, isDate, round: money } = require("../validate");
 const { notify } = require("../notify");
@@ -10,7 +10,7 @@ const SLOTS = ["morning", "afternoon", "evening"];
 
 // Images are left out of lists to keep them small.
 router.get("/", async (req, res) => {
-  res.json(await requests.find({ userId: req.user.id }, { projection: { "items.image": 0, proofImage: 0 } }).sort({ createdAt: -1 }).toArray());
+  res.json(await requests.find({ userId: req.user.id }, { "items.image": 0, proofImage: 0 }).sort({ createdAt: -1 }));
 });
 
 router.get("/:id", async (req, res) => {
@@ -24,7 +24,7 @@ router.post("/", async (req, res) => {
   const body = req.body || {};
   const input = Array.isArray(body.items) ? body.items : [];
   const slugs = input.map((i) => i?.category).filter((s) => typeof s === "string");
-  const active = new Map((await categories.find({ slug: { $in: slugs }, active: true }).toArray()).map((c) => [c.slug, c]));
+  const active = new Map((await categories.find({ slug: { $in: slugs }, active: true })).map((c) => [c.slug, c]));
 
   const items = [];
   for (const item of input) {
@@ -73,7 +73,7 @@ router.post("/", async (req, res) => {
 
   for (const item of items) item.image = await upload(item.image, "waste");
 
-  const user = await db.collection("user").findOne({ _id: toId(req.user.id) });
+  const user = await users.findOne({ _id: toId(req.user.id) });
   const now = new Date();
   const record = {
     requestNumber: `SW-${now.toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`,
@@ -98,8 +98,8 @@ router.post("/", async (req, res) => {
     history: [{ status: STATUS.REQUESTED, at: now }],
     createdAt: now,
   };
-  const { insertedId } = await requests.insertOne(record);
-  for (const admin of await db.collection("user").find({ role: "admin" }).toArray()) {
+  const { _id: insertedId } = await requests.create(record);
+  for (const admin of await users.find({ role: "admin" })) {
     await notify(String(admin._id), `New collection request ${record.requestNumber} from ${record.userName}.`, `/admin/requests/${insertedId}`);
   }
   res.status(201).json({ _id: insertedId, requestNumber: record.requestNumber });
