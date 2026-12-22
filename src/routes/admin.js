@@ -1,40 +1,12 @@
 const router = require("express").Router();
-const { db, requests, reports } = require("../db");
-const { STATUS, CANCELLABLE, changeStatus } = require("../status");
+const { requests, reports } = require("../db");
 const { toId } = require("../validate");
 
-router.get("/requests", async (req, res) => {
-  res.json(await requests.find({}, { projection: { "items.image": 0, proofImage: 0 } }).sort({ createdAt: -1 }).limit(500).toArray());
-});
-
-// Admin approves, assigns an operator or cancels. The operator schedules.
-router.patch("/requests/:id", async (req, res) => {
-  const _id = toId(req.params.id);
-  const status = req.body?.status;
-  const from = {
-    [STATUS.APPROVED]: [STATUS.REQUESTED],
-    [STATUS.ASSIGNED]: [STATUS.APPROVED],
-    [STATUS.CANCELLED]: CANCELLABLE,
-  }[status];
-  if (!_id || !from) return res.status(400).json({ error: "Invalid status change." });
-
-  const extra = {};
-  if (status === STATUS.ASSIGNED) {
-    const operatorId = toId(req.body.operatorId);
-    const operator = operatorId && (await db.collection("user").findOne({ _id: operatorId, role: "operator" }));
-    if (!operator) return res.status(400).json({ error: "Assign an operator first." });
-    Object.assign(extra, { operatorId: String(operator._id), collector: operator.name, collectorPhone: operator.phone || "" });
-  }
-  if (!(await changeStatus(requests, { _id }, from, status, extra))) {
-    return res.status(409).json({ error: "Request changed, please refresh." });
-  }
-  res.json({ ok: true });
-});
-
-router.get("/operators", async (req, res) => {
-  const list = await db.collection("user").find({ role: "operator" }).sort({ name: 1 }).toArray();
-  res.json(list.map((u) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone })));
-});
+router.use("/overview", require("./admin/overview"));
+router.use("/categories", require("./admin/categories"));
+router.use("/operators", require("./admin/operators"));
+router.use("/areas", require("./admin/areas"));
+router.use("/requests", require("./admin/requests"));
 
 router.get("/reports", async (req, res) => {
   res.json(await reports.find().sort({ createdAt: -1 }).limit(500).toArray());

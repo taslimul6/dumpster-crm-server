@@ -17,7 +17,7 @@ router.get("/", async (req, res) => {
         },
       ])
       .toArray(),
-    requests.countDocuments({ status: { $ne: "CANCELLED" } }),
+    requests.countDocuments({ status: { $nin: ["CANCELLED", "REJECTED"] } }),
   ]);
   res.json({ totalRequests, byCategory });
 });
