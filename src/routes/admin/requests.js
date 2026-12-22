@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const { payments, requests, users } = require("../../db");
+const { searchRequests } = require("../../list");
 const { notify } = require("../../notify");
 const { STATUS, changeStatus } = require("../../status");
 const { text, toId } = require("../../validate");
@@ -8,7 +9,8 @@ const { text, toId } = require("../../validate");
 const BEFORE_COLLECTION = [STATUS.REQUESTED, STATUS.APPROVED, STATUS.SCHEDULED];
 
 router.get("/", async (req, res) => {
-  res.json(await requests.find({}, { projection: { "items.image": 0, proofImage: 0 } }).sort({ createdAt: -1 }).limit(1000).toArray());
+  if (req.query.page) return res.json(await searchRequests(req.query));
+  res.json(await requests.find({}, { "items.image": 0, proofImage: 0 }).sort({ createdAt: -1 }).limit(1000));
 });
 
 router.get("/:id", async (req, res) => {
