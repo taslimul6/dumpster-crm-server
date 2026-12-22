@@ -132,6 +132,7 @@ const starters = [
   console.log(`Categories in database: ${await categories.countDocuments()}`);
   for (const name of serviceAreas) {
     await areas.updateOne({ name }, { $setOnInsert: { name, active: true } }, { upsert: true });
+    await areas.updateOne({ name, city: { $exists: false } }, { $set: { city: "Dhaka", description: "" } });
   }
   console.log(`Service areas in database: ${await areas.countDocuments()}`);
   for (const name of recyclingCenters) {

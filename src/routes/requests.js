@@ -61,7 +61,8 @@ router.post("/", async (req, res) => {
   if (!info.address || !info.phone || !info.timeSlot) {
     return res.status(400).json({ error: "Address, phone and time slot are required." });
   }
-  if (!(await areas.findOne({ name: info.area, active: true }))) {
+  const area = await areas.findOne({ name: info.area, active: true });
+  if (!area) {
     return res.status(400).json({ error: "Choose an active service area." });
   }
   if (!isDate(info.pickupDate) || info.pickupDate < new Date().toISOString().slice(0, 10)) {
@@ -77,6 +78,7 @@ router.post("/", async (req, res) => {
     userEmail: req.user.email,
     userPhone: user?.phone || info.phone,
     ...info,
+    areaId: String(area._id),
     items,
     categories: items.map((i) => i.category),
     estimatedKg: money(items.reduce((sum, i) => sum + i.estimatedKg, 0)),
