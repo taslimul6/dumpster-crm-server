@@ -1,5 +1,6 @@
 const router = require("express").Router();
-const { centers, categories, requests, users } = require("../db");
+const { centers, categories, requests } = require("../db");
+const { searchRequests } = require("../list");
 const { notify } = require("../notify");
 const { upload } = require("../upload");
 const { STATUS, changeStatus } = require("../status");
@@ -8,23 +9,17 @@ const { text, toId, validImage, isDate, round } = require("../validate");
 const SLOTS = ["morning", "afternoon", "evening"];
 const NO_IMAGES = { "items.image": 0, proofImage: 0 };
 
-// A deactivated operator loses access at once, even while their token is still valid.
-router.use(async (req, res, next) => {
-  const user = await users.findOne({ _id: toId(req.user.id) });
-  if (!user || user.active === false) return res.status(403).json({ error: "Your account is deactivated." });
-  next();
-});
-
 // Every query below is limited to requests assigned to the signed-in operator.
 const own = (req) => ({ _id: toId(req.params.id), operatorId: req.user.id });
 
 async function tellCustomer(req, message) {
-  const r = await requests.findOne(own(req), { projection: { userId: 1, requestNumber: 1 } });
+  const r = await requests.findOne(own(req), { userId: 1, requestNumber: 1 });
   await notify(r.userId, `Request ${r.requestNumber}: ${message}`, `/dashboard/requests/${r._id}`);
 }
 
 router.get("/requests", async (req, res) => {
-  res.json(await requests.find({ operatorId: req.user.id }, { projection: NO_IMAGES }).sort({ pickupDate: 1 }).limit(500).toArray());
+  if (req.query.page) return res.json(await searchRequests(req.query, { operatorId: req.user.id }));
+  res.json(await requests.find({ operatorId: req.user.id }, NO_IMAGES).sort({ pickupDate: 1 }).limit(500));
 });
 
 router.get("/requests/:id", async (req, res) => {
@@ -34,7 +29,7 @@ router.get("/requests/:id", async (req, res) => {
 });
 
 router.get("/centers", async (req, res) => {
-  const list = await centers.find({ active: true }).sort({ name: 1 }).toArray();
+  const list = await centers.find({ active: true }).sort({ name: 1 });
   res.json(list.map((c) => ({ id: String(c._id), name: c.name })));
 });
 
@@ -63,11 +58,12 @@ router.patch("/requests/:id/collect", async (req, res) => {
   for (const item of request.items) {
     const value = body.weights?.[item.category];
     const actualKg = Number(value);
-    if (value === "" || value == null || !(actualKg >= 0 && actualKg <= 100000)) {
+    if (value === "" || value == null || !(actualKg >= 0 && actualKg <= 10000)) {
       return res.status(400).json({ error: `Enter the actual weight of ${item.name}.` });
     }
     items.push({ ...item, actualKg: round(actualKg) });
   }
+  if (!items.some((i) => i.actualKg > 0)) return res.status(400).json({ error: "The collected weight must be more than zero." });
   const collectedDate = text(body.collectedDate, 10);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10); // allows for time zones
   if (!isDate(collectedDate) || collectedDate > tomorrow) {
@@ -102,8 +98,8 @@ router.patch("/requests/:id/recycling", async (req, res) => {
   const body = req.body || {};
   const entry = request.recycling.find((r) => r.category === body.category);
   if (!entry) return res.status(400).json({ error: "Unknown category." });
-  const recyclableKg = Number(body.recyclableKg);
-  const nonRecyclableKg = Number(body.nonRecyclableKg);
+  const recyclableKg = round(Number(body.recyclableKg));
+  const nonRecyclableKg = round(Number(body.nonRecyclableKg));
   if (body.recyclableKg === "" || body.nonRecyclableKg === "" || !(recyclableKg >= 0 && nonRecyclableKg >= 0)) {
     return res.status(400).json({ error: "Enter both weights." });
   }
@@ -141,7 +137,7 @@ router.patch("/requests/:id/complete", async (req, res) => {
   if (!request || request.recycling.some((r) => r.status !== "PROCESSED")) {
     return res.status(400).json({ error: "Process every category first." });
   }
-  const known = new Map((await categories.find().toArray()).map((c) => [c.slug, c.points || 0]));
+  const known = new Map((await categories.find()).map((c) => [c.slug, c.points || 0]));
   const done = await changeStatus(requests, own(req), STATUS.PAID, STATUS.COMPLETED, {
     sorting: request.recycling.map((r) => ({ category: r.category, recycledKg: r.recyclableKg, disposedKg: r.nonRecyclableKg })),
     points: Math.round(request.recycling.reduce((sum, r) => sum + r.recyclableKg * (known.get(r.category) || 0), 0)),
