@@ -3,7 +3,7 @@ const { db, requests, users } = require("../../db");
 const { STATUS } = require("../../status");
 const { text, toId } = require("../../validate");
 
-const view = (u) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone || "", active: u.active !== false });
+const view = (u) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone || "", image: u.image || "", active: u.active !== false });
 const find = (id) => (toId(id) ? users.findOne({ _id: toId(id), role: "operator" }) : null);
 
 async function endSessions(userId) {

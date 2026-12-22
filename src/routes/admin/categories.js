@@ -1,5 +1,6 @@
 const router = require("express").Router();
 const { categories, requests } = require("../../db");
+const { upload } = require("../../upload");
 const { text, toId, validImage } = require("../../validate");
 
 // Reads the form. Returns an error message or the fields to save.
@@ -33,6 +34,7 @@ router.post("/", async (req, res) => {
   const slug = fields.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   if (!slug) return res.status(400).json({ error: "Use letters or numbers in the name." });
   if (await categories.findOne({ slug })) return res.status(409).json({ error: "A category with this name already exists." });
+  fields.image = await upload(fields.image, "categories");
   await categories.insertOne({ ...fields, slug, tip: "", order: await categories.countDocuments() });
   res.status(201).json({ ok: true });
 });
@@ -41,6 +43,7 @@ router.patch("/:id", async (req, res) => {
   const _id = toId(req.params.id);
   const { fields, error } = parse(req.body);
   if (error) return res.status(400).json({ error });
+  if (fields.image) fields.image = await upload(fields.image, "categories");
   const result = _id && (await categories.updateOne({ _id }, { $set: fields }));
   if (!result?.matchedCount) return res.status(404).json({ error: "Category not found." });
   res.json({ ok: true });
