@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "make-admin": "node src/scripts/make-admin.js"
+    "make-admin": "node src/scripts/make-admin.js",
+    "seed": "node src/scripts/seed-categories.js"
   },
   "keywords": [],
   "type": "commonjs",

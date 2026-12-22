@@ -6,6 +6,7 @@ const db = client.db(process.env.MONGODB_DB || "dumpster");
 module.exports = {
   client,
   db,
+  categories: db.collection("wasteCategories"),
   requests: db.collection("pickupRequests"),
   reports: db.collection("dumpingReports"),
 };

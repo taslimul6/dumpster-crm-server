@@ -17,6 +17,7 @@ app.use(express.json({ limit: "50kb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
 app.use("/api/stats", require("./routes/stats"));
+app.use("/api/categories", require("./routes/categories"));
 app.use("/api/requests", requireAuth, requireRole("customer"), require("./routes/requests"));
 app.use("/api/reports", requireAuth, requireRole("customer"), require("./routes/reports"));
 app.use("/api/operator", requireAuth, requireRole("operator"), require("./routes/operator"));
