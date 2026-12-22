@@ -6,7 +6,7 @@ router.get("/", async (req, res) => {
   const [byCategory, totalRequests] = await Promise.all([
     requests
       .aggregate([
-        { $match: { status: "SORTED" } },
+        { $match: { status: "COMPLETED" } },
         { $unwind: "$sorting" },
         {
           $group: {

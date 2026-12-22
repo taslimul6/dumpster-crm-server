@@ -1,26 +1,25 @@
 const router = require("express").Router();
 const { db, requests, reports } = require("../db");
-const { parseSorting } = require("../sorting");
 const { STATUS, CANCELLABLE, changeStatus } = require("../status");
 const { toId } = require("../validate");
 
 router.get("/requests", async (req, res) => {
-  res.json(await requests.find({}, { projection: { "items.image": 0 } }).sort({ createdAt: -1 }).limit(500).toArray());
+  res.json(await requests.find({}, { projection: { "items.image": 0, proofImage: 0 } }).sort({ createdAt: -1 }).limit(500).toArray());
 });
 
-// Admin approves, assigns an operator (schedules) or cancels.
+// Admin approves, assigns an operator or cancels. The operator schedules.
 router.patch("/requests/:id", async (req, res) => {
   const _id = toId(req.params.id);
   const status = req.body?.status;
   const from = {
     [STATUS.APPROVED]: [STATUS.REQUESTED],
-    [STATUS.SCHEDULED]: [STATUS.APPROVED],
+    [STATUS.ASSIGNED]: [STATUS.APPROVED],
     [STATUS.CANCELLED]: CANCELLABLE,
   }[status];
   if (!_id || !from) return res.status(400).json({ error: "Invalid status change." });
 
   const extra = {};
-  if (status === STATUS.SCHEDULED) {
+  if (status === STATUS.ASSIGNED) {
     const operatorId = toId(req.body.operatorId);
     const operator = operatorId && (await db.collection("user").findOne({ _id: operatorId, role: "operator" }));
     if (!operator) return res.status(400).json({ error: "Assign an operator first." });
@@ -30,16 +29,6 @@ router.patch("/requests/:id", async (req, res) => {
     return res.status(409).json({ error: "Request changed, please refresh." });
   }
   res.json({ ok: true });
-});
-
-// Record sorted weights per category for a collected request.
-router.post("/requests/:id/sorting", async (req, res) => {
-  const _id = toId(req.params.id);
-  const parsed = await parseSorting(req.body?.items);
-  if (!parsed) return res.status(400).json({ error: "Enter valid weights." });
-  const done = _id && (await changeStatus(requests, { _id }, STATUS.COLLECTED, STATUS.SORTED, parsed));
-  if (!done) return res.status(400).json({ error: "Only collected requests can be sorted." });
-  res.json({ ok: true, points: parsed.points });
 });
 
 router.get("/operators", async (req, res) => {
