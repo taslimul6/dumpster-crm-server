@@ -1,52 +1,106 @@
 const router = require("express").Router();
-const { categories, requests } = require("../db");
+const { randomBytes } = require("crypto");
+const { areas, categories, requests, db } = require("../db");
+const { STATUS, CANCELLABLE, changeStatus } = require("../status");
 const { text, toId } = require("../validate");
 
 const SLOTS = ["morning", "afternoon", "evening"];
+const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const money = (value) => Math.round(value * 100) / 100;
 
+// Images are left out of lists to keep them small.
 router.get("/", async (req, res) => {
-  res.json(await requests.find({ userId: req.user.id }).sort({ createdAt: -1 }).toArray());
+  res.json(await requests.find({ userId: req.user.id }, { projection: { "items.image": 0 } }).sort({ createdAt: -1 }).toArray());
+});
+
+router.get("/:id", async (req, res) => {
+  const _id = toId(req.params.id);
+  const found = _id && (await requests.findOne({ _id, userId: req.user.id }));
+  if (!found) return res.status(404).json({ error: "Request not found." });
+  res.json(found);
 });
 
 router.post("/", async (req, res) => {
   const body = req.body || {};
-  const wanted = (Array.isArray(body.categories) ? body.categories : []).filter((slug) => typeof slug === "string");
-  const selected = (await categories.find({ slug: { $in: wanted }, active: true }).toArray()).map((c) => c.slug);
-  const doc = {
-    userId: req.user.id,
-    userName: req.user.name,
-    userEmail: req.user.email,
-    categories: selected,
+  const input = Array.isArray(body.items) ? body.items : [];
+  const slugs = input.map((i) => i?.category).filter((s) => typeof s === "string");
+  const active = new Map((await categories.find({ slug: { $in: slugs }, active: true }).toArray()).map((c) => [c.slug, c]));
+
+  const items = [];
+  for (const item of input) {
+    const category = active.get(item?.category);
+    const estimatedKg = Number(item?.estimatedKg);
+    const image = item?.image || "";
+    if (!category || items.some((i) => i.category === category.slug)) {
+      return res.status(400).json({ error: "Choose valid waste categories." });
+    }
+    if (!(estimatedKg > 0 && estimatedKg <= 10000)) {
+      return res.status(400).json({ error: `Enter a weight for ${category.name} between 0 and 10,000 kg.` });
+    }
+    if (image && !(typeof image === "string" && image.length <= 400_000 && IMAGE.test(image))) {
+      return res.status(400).json({ error: "The image must be a small JPG, PNG or WebP file." });
+    }
+    // The price is copied from the database so later price changes do not affect this request.
+    items.push({
+      category: category.slug,
+      name: category.name,
+      estimatedKg,
+      unitPrice: category.pricePerKg || 0,
+      description: text(item.description, 300),
+      image,
+    });
+  }
+  if (!items.length) return res.status(400).json({ error: "Select at least one waste category." });
+
+  const info = {
     address: text(body.address),
+    area: text(body.area, 80),
     phone: text(body.phone, 30),
     pickupDate: text(body.pickupDate, 10),
     timeSlot: SLOTS.includes(body.timeSlot) ? body.timeSlot : "",
-    estimatedKg: Number(body.estimatedKg),
-    notes: text(body.notes, 500),
+    instructions: text(body.instructions, 500),
   };
-
-  if (!selected.length || !doc.address || !doc.phone || !doc.timeSlot) {
-    return res.status(400).json({ error: "Category, address, phone and time slot are required." });
+  if (!info.address || !info.phone || !info.timeSlot) {
+    return res.status(400).json({ error: "Address, phone and time slot are required." });
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(doc.pickupDate) || doc.pickupDate < new Date().toISOString().slice(0, 10)) {
+  if (!(await areas.findOne({ name: info.area, active: true }))) {
+    return res.status(400).json({ error: "Choose an active service area." });
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(info.pickupDate) || info.pickupDate < new Date().toISOString().slice(0, 10)) {
     return res.status(400).json({ error: "Choose a pickup date from today onwards." });
   }
-  if (!(doc.estimatedKg > 0 && doc.estimatedKg <= 10000)) {
-    return res.status(400).json({ error: "Estimated weight must be between 0 and 10,000 kg." });
-  }
 
-  const record = { ...doc, status: "pending", collector: "", sorting: [], points: 0, createdAt: new Date() };
+  const user = await db.collection("user").findOne({ _id: toId(req.user.id) });
+  const now = new Date();
+  const record = {
+    requestNumber: `SW-${now.toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`,
+    userId: req.user.id,
+    userName: req.user.name,
+    userEmail: req.user.email,
+    userPhone: user?.phone || info.phone,
+    ...info,
+    items,
+    categories: items.map((i) => i.category),
+    estimatedKg: money(items.reduce((sum, i) => sum + i.estimatedKg, 0)),
+    estimatedFee: money(items.reduce((sum, i) => sum + i.estimatedKg * i.unitPrice, 0)),
+    finalFee: null,
+    status: STATUS.REQUESTED,
+    paymentStatus: "UNPAID",
+    collector: "",
+    collectionNotes: "",
+    sorting: [],
+    points: 0,
+    history: [{ status: STATUS.REQUESTED, at: now }],
+    createdAt: now,
+  };
   const { insertedId } = await requests.insertOne(record);
-  res.status(201).json({ ...record, _id: insertedId });
+  res.status(201).json({ _id: insertedId, requestNumber: record.requestNumber });
 });
 
 router.patch("/:id/cancel", async (req, res) => {
   const _id = toId(req.params.id);
-  const result = _id && (await requests.updateOne(
-    { _id, userId: req.user.id, status: { $in: ["pending", "scheduled"] } },
-    { $set: { status: "cancelled" } },
-  ));
-  if (!result?.matchedCount) return res.status(400).json({ error: "This request cannot be cancelled." });
+  const done = _id && (await changeStatus(requests, { _id, userId: req.user.id }, CANCELLABLE, STATUS.CANCELLED));
+  if (!done) return res.status(400).json({ error: "This request can no longer be cancelled." });
   res.json({ ok: true });
 });
 
