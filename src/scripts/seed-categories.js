@@ -1,7 +1,10 @@
 // Adds the starting waste categories. Existing ones are never overwritten.
 // Prices (BDT per kg) are sample values.
 require("dotenv").config({ quiet: true });
-const { client, categories } = require("../db");
+const { client, categories, areas } = require("../db");
+
+// Starting service areas. The admin can change which are active.
+const serviceAreas = ["Dhanmondi", "Gulshan", "Banani", "Mirpur", "Uttara", "Mohammadpur", "Motijheel", "Bashundhara"];
 
 const starters = [
   {
@@ -124,6 +127,10 @@ const starters = [
     await categories.updateOne({ slug: doc.slug }, { $setOnInsert: doc }, { upsert: true });
   }
   console.log(`Categories in database: ${await categories.countDocuments()}`);
+  for (const name of serviceAreas) {
+    await areas.updateOne({ name }, { $setOnInsert: { name, active: true } }, { upsert: true });
+  }
+  console.log(`Service areas in database: ${await areas.countDocuments()}`);
 })()
   .catch((err) => {
     console.error(err.message);

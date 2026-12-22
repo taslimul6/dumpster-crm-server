@@ -9,4 +9,6 @@ module.exports = {
   categories: db.collection("wasteCategories"),
   requests: db.collection("pickupRequests"),
   reports: db.collection("dumpingReports"),
+  areas: db.collection("serviceAreas"),
+  payments: db.collection("payments"),
 };
