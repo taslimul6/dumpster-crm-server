@@ -1,13 +1,26 @@
 const router = require("express").Router();
-const { centers, categories, requests } = require("../db");
+const { centers, categories, requests, users } = require("../db");
+const { notify } = require("../notify");
 const { STATUS, changeStatus } = require("../status");
 const { text, toId, validImage, isDate, round } = require("../validate");
 
 const SLOTS = ["morning", "afternoon", "evening"];
 const NO_IMAGES = { "items.image": 0, proofImage: 0 };
 
+// A deactivated operator loses access at once, even while their token is still valid.
+router.use(async (req, res, next) => {
+  const user = await users.findOne({ _id: toId(req.user.id) });
+  if (!user || user.active === false) return res.status(403).json({ error: "Your account is deactivated." });
+  next();
+});
+
 // Every query below is limited to requests assigned to the signed-in operator.
 const own = (req) => ({ _id: toId(req.params.id), operatorId: req.user.id });
+
+async function tellCustomer(req, message) {
+  const r = await requests.findOne(own(req), { projection: { userId: 1, requestNumber: 1 } });
+  await notify(r.userId, `Request ${r.requestNumber}: ${message}`, `/dashboard/requests/${r._id}`);
+}
 
 router.get("/requests", async (req, res) => {
   res.json(await requests.find({ operatorId: req.user.id }, { projection: NO_IMAGES }).sort({ pickupDate: 1 }).limit(500).toArray());
@@ -30,11 +43,12 @@ router.patch("/requests/:id/schedule", async (req, res) => {
   if (!isDate(date) || date < new Date().toISOString().slice(0, 10) || !SLOTS.includes(slot)) {
     return res.status(400).json({ error: "Choose a date from today onwards and a time slot." });
   }
-  const done = await changeStatus(requests, own(req), [STATUS.ASSIGNED, STATUS.SCHEDULED], STATUS.SCHEDULED, {
+  const done = await changeStatus(requests, own(req), [STATUS.APPROVED, STATUS.SCHEDULED], STATUS.SCHEDULED, {
     scheduledDate: date,
     scheduledSlot: slot,
   });
   if (!done) return res.status(400).json({ error: "This request cannot be scheduled." });
+  await tellCustomer(req, `pickup scheduled for ${date}, ${slot}.`);
   res.json({ ok: true });
 });
 
@@ -75,6 +89,7 @@ router.patch("/requests/:id/collect", async (req, res) => {
 router.patch("/requests/:id/confirm-fee", async (req, res) => {
   const done = await changeStatus(requests, own(req), STATUS.COLLECTED, STATUS.AWAITING_PAYMENT);
   if (!done) return res.status(400).json({ error: "Record the collection first." });
+  await tellCustomer(req, "the final fee is ready. Please pay now.");
   res.json({ ok: true });
 });
 
@@ -130,6 +145,7 @@ router.patch("/requests/:id/complete", async (req, res) => {
     points: Math.round(request.recycling.reduce((sum, r) => sum + r.recyclableKg * (known.get(r.category) || 0), 0)),
   });
   if (!done) return res.status(409).json({ error: "Request changed, please refresh." });
+  await tellCustomer(req, "completed. Your recycling details are now available.");
   res.json({ ok: true });
 });
 
