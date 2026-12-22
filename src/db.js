@@ -11,4 +11,5 @@ module.exports = {
   reports: db.collection("dumpingReports"),
   areas: db.collection("serviceAreas"),
   payments: db.collection("payments"),
+  centers: db.collection("recyclingCenters"),
 };

@@ -1,7 +1,10 @@
 // Adds the starting waste categories. Existing ones are never overwritten.
 // Prices (BDT per kg) are sample values.
 require("dotenv").config({ quiet: true });
-const { client, categories, areas } = require("../db");
+const { client, categories, areas, centers } = require("../db");
+
+// Sample recycling centers.
+const recyclingCenters = ["Dhaka North Recycling Center", "Dhaka South Recycling Center", "Uttara E-Waste Point"];
 
 // Starting service areas. The admin can change which are active.
 const serviceAreas = ["Dhanmondi", "Gulshan", "Banani", "Mirpur", "Uttara", "Mohammadpur", "Motijheel", "Bashundhara"];
@@ -131,6 +134,10 @@ const starters = [
     await areas.updateOne({ name }, { $setOnInsert: { name, active: true } }, { upsert: true });
   }
   console.log(`Service areas in database: ${await areas.countDocuments()}`);
+  for (const name of recyclingCenters) {
+    await centers.updateOne({ name }, { $setOnInsert: { name, active: true } }, { upsert: true });
+  }
+  console.log(`Recycling centers in database: ${await centers.countDocuments()}`);
 })()
   .catch((err) => {
     console.error(err.message);
