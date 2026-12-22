@@ -1,17 +1,17 @@
 const STATUS = {
   REQUESTED: "REQUESTED",
   APPROVED: "APPROVED",
-  ASSIGNED: "ASSIGNED",
   SCHEDULED: "SCHEDULED",
   COLLECTED: "COLLECTED",
   AWAITING_PAYMENT: "AWAITING_PAYMENT",
   PAID: "PAID",
   COMPLETED: "COMPLETED",
+  REJECTED: "REJECTED",
   CANCELLED: "CANCELLED",
 };
 
 // Customers may cancel only before collection starts.
-const CANCELLABLE = [STATUS.REQUESTED, STATUS.APPROVED, STATUS.ASSIGNED, STATUS.SCHEDULED];
+const CANCELLABLE = [STATUS.REQUESTED, STATUS.APPROVED, STATUS.SCHEDULED];
 
 // Moves a request from one of `from` to `status` in a single atomic update.
 async function changeStatus(requests, filter, from, status, extra = {}) {

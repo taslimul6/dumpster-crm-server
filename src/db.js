@@ -12,4 +12,6 @@ module.exports = {
   areas: db.collection("serviceAreas"),
   payments: db.collection("payments"),
   centers: db.collection("recyclingCenters"),
+  notifications: db.collection("notifications"),
+  users: db.collection("user"),
 };
