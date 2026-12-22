@@ -2,15 +2,13 @@ const router = require("express").Router();
 const { randomBytes } = require("crypto");
 const { areas, categories, requests, db } = require("../db");
 const { STATUS, CANCELLABLE, changeStatus } = require("../status");
-const { text, toId } = require("../validate");
+const { text, toId, validImage, isDate, round: money } = require("../validate");
 
 const SLOTS = ["morning", "afternoon", "evening"];
-const IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-const money = (value) => Math.round(value * 100) / 100;
 
 // Images are left out of lists to keep them small.
 router.get("/", async (req, res) => {
-  res.json(await requests.find({ userId: req.user.id }, { projection: { "items.image": 0 } }).sort({ createdAt: -1 }).toArray());
+  res.json(await requests.find({ userId: req.user.id }, { projection: { "items.image": 0, proofImage: 0 } }).sort({ createdAt: -1 }).toArray());
 });
 
 router.get("/:id", async (req, res) => {
@@ -37,7 +35,7 @@ router.post("/", async (req, res) => {
     if (!(estimatedKg > 0 && estimatedKg <= 10000)) {
       return res.status(400).json({ error: `Enter a weight for ${category.name} between 0 and 10,000 kg.` });
     }
-    if (image && !(typeof image === "string" && image.length <= 400_000 && IMAGE.test(image))) {
+    if (!validImage(image)) {
       return res.status(400).json({ error: "The image must be a small JPG, PNG or WebP file." });
     }
     // The price is copied from the database so later price changes do not affect this request.
@@ -66,7 +64,7 @@ router.post("/", async (req, res) => {
   if (!(await areas.findOne({ name: info.area, active: true }))) {
     return res.status(400).json({ error: "Choose an active service area." });
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(info.pickupDate) || info.pickupDate < new Date().toISOString().slice(0, 10)) {
+  if (!isDate(info.pickupDate) || info.pickupDate < new Date().toISOString().slice(0, 10)) {
     return res.status(400).json({ error: "Choose a pickup date from today onwards." });
   }
 
@@ -88,6 +86,7 @@ router.post("/", async (req, res) => {
     paymentStatus: "UNPAID",
     collector: "",
     collectionNotes: "",
+    recycling: [],
     sorting: [],
     points: 0,
     history: [{ status: STATUS.REQUESTED, at: now }],
