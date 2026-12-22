@@ -1,6 +1,5 @@
 const router = require("express").Router();
-const { requests } = require("../db");
-const categories = require("../categories");
+const { categories, requests } = require("../db");
 const { text, toId } = require("../validate");
 
 const SLOTS = ["morning", "afternoon", "evening"];
@@ -11,9 +10,8 @@ router.get("/", async (req, res) => {
 
 router.post("/", async (req, res) => {
   const body = req.body || {};
-  const selected = [...new Set(Array.isArray(body.categories) ? body.categories : [])].filter((slug) =>
-    categories.some((c) => c.slug === slug),
-  );
+  const wanted = (Array.isArray(body.categories) ? body.categories : []).filter((slug) => typeof slug === "string");
+  const selected = (await categories.find({ slug: { $in: wanted }, active: true }).toArray()).map((c) => c.slug);
   const doc = {
     userId: req.user.id,
     userName: req.user.name,

@@ -38,7 +38,7 @@ router.patch("/requests/:id", async (req, res) => {
 // Record sorted weights per category for a collected request.
 router.post("/requests/:id/sorting", async (req, res) => {
   const _id = toId(req.params.id);
-  const parsed = parseSorting(req.body?.items);
+  const parsed = await parseSorting(req.body?.items);
   if (!parsed) return res.status(400).json({ error: "Enter valid weights." });
   const result = _id && (await requests.updateOne(
     { _id, status: "collected" },
