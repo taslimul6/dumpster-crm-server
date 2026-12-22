@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const { centers, categories, requests, users } = require("../db");
 const { notify } = require("../notify");
+const { upload } = require("../upload");
 const { STATUS, changeStatus } = require("../status");
 const { text, toId, validImage, isDate, round } = require("../validate");
 
@@ -80,9 +81,10 @@ router.patch("/requests/:id/collect", async (req, res) => {
     finalFee: round(items.reduce((sum, i) => sum + i.actualKg * i.unitPrice, 0)),
     collectedDate,
     collectionNotes: text(body.notes, 500),
-    proofImage: body.proofImage || "",
+    proofImage: await upload(body.proofImage, "proofs"),
   });
   if (!done) return res.status(409).json({ error: "Request changed, please refresh." });
+  await tellCustomer(req, "your waste has been collected.");
   res.json({ ok: true });
 });
 

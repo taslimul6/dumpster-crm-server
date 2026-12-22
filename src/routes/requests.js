@@ -3,6 +3,8 @@ const { randomBytes } = require("crypto");
 const { areas, categories, requests, db } = require("../db");
 const { STATUS, CANCELLABLE, changeStatus } = require("../status");
 const { text, toId, validImage, isDate, round: money } = require("../validate");
+const { notify } = require("../notify");
+const { upload } = require("../upload");
 
 const SLOTS = ["morning", "afternoon", "evening"];
 
@@ -69,6 +71,8 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "Choose a pickup date from today onwards." });
   }
 
+  for (const item of items) item.image = await upload(item.image, "waste");
+
   const user = await db.collection("user").findOne({ _id: toId(req.user.id) });
   const now = new Date();
   const record = {
@@ -95,6 +99,9 @@ router.post("/", async (req, res) => {
     createdAt: now,
   };
   const { insertedId } = await requests.insertOne(record);
+  for (const admin of await db.collection("user").find({ role: "admin" }).toArray()) {
+    await notify(String(admin._id), `New collection request ${record.requestNumber} from ${record.userName}.`, `/admin/requests/${insertedId}`);
+  }
   res.status(201).json({ _id: insertedId, requestNumber: record.requestNumber });
 });
 
