@@ -18,6 +18,7 @@ app.use("/api/payments/gateway", require("./routes/gateway")); // before the JSO
 app.use("/api/requests", express.json({ limit: "3mb" }));
 app.use("/api/operator", express.json({ limit: "1mb" })); // collection proof photo
 app.use("/api/admin", express.json({ limit: "1mb" })); // category images
+app.use("/api/profile", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "50kb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
@@ -26,6 +27,8 @@ app.use("/api/categories", require("./routes/categories"));
 app.use("/api/areas", require("./routes/areas"));
 app.use("/api/requests", requireAuth, requireRole("customer"), require("./routes/requests"));
 app.use("/api/payments", requireAuth, requireRole("customer"), require("./routes/payments"));
+app.use("/api/ai", requireAuth, requireRole("customer"), require("./routes/ai"));
+app.use("/api/profile", requireAuth, require("./routes/profile"));
 app.use("/api/notifications", requireAuth, require("./routes/notifications"));
 app.use("/api/reports", requireAuth, requireRole("customer"), require("./routes/reports"));
 app.use("/api/operator", requireAuth, requireRole("operator"), require("./routes/operator"));
@@ -34,7 +37,7 @@ app.use("/api/admin", requireAuth, requireRole("admin"), require("./routes/admin
 app.use((req, res) => res.status(404).json({ error: "Not found." }));
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.status ? "Bad request." : "Server error." });
+  res.status(err.status || 500).json({ error: err.expose ? err.message : err.status ? "Bad request." : "Server error." });
 });
 
 // Emails must stay unique even if two sign-ups arrive at the same moment.
