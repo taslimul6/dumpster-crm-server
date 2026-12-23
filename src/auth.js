@@ -16,9 +16,9 @@ async function requireAuth(req, res, next) {
   }
 }
 
-function requireAdmin(req, res, next) {
-  if (req.user.role !== "admin") return res.status(403).json({ error: "Admin access only." });
+const requireRole = (role) => (req, res, next) => {
+  if (req.user.role !== role) return res.status(403).json({ error: "You do not have access to this." });
   next();
-}
+};
 
-module.exports = { requireAuth, requireAdmin };
+module.exports = { requireAuth, requireRole };
