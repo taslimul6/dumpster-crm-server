@@ -1,7 +1,7 @@
 const router = require("express").Router();
-const { requests, reports } = require("../db");
-const categories = require("../categories");
-const { text, toId } = require("../validate");
+const { db, requests, reports } = require("../db");
+const { parseSorting } = require("../sorting");
+const { toId } = require("../validate");
 
 // Allowed status changes. "sorted" is only reached through the sorting route.
 const NEXT = {
@@ -24,8 +24,11 @@ router.patch("/requests/:id", async (req, res) => {
   }
   const update = { status };
   if (status === "scheduled") {
-    update.collector = text(req.body.collector, 80);
-    if (!update.collector) return res.status(400).json({ error: "Assign a collector first." });
+    const operatorId = toId(req.body.operatorId);
+    const operator = operatorId && (await db.collection("user").findOne({ _id: operatorId, role: "operator" }));
+    if (!operator) return res.status(400).json({ error: "Assign an operator first." });
+    update.operatorId = String(operator._id);
+    update.collector = operator.name;
   }
   const result = await requests.updateOne({ _id, status: current.status }, { $set: update });
   if (!result.matchedCount) return res.status(409).json({ error: "Request changed, please refresh." });
@@ -35,27 +38,19 @@ router.patch("/requests/:id", async (req, res) => {
 // Record sorted weights per category for a collected request.
 router.post("/requests/:id/sorting", async (req, res) => {
   const _id = toId(req.params.id);
-  const sorting = [];
-  for (const item of Array.isArray(req.body?.items) ? req.body.items : []) {
-    const category = categories.find((c) => c.slug === item.category);
-    const recycledKg = Number(item.recycledKg || 0);
-    const disposedKg = Number(item.disposedKg || 0);
-    if (!category || !(recycledKg >= 0 && disposedKg >= 0 && recycledKg + disposedKg <= 100000)) {
-      return res.status(400).json({ error: "Invalid sorting values." });
-    }
-    if (recycledKg + disposedKg > 0) sorting.push({ category: category.slug, recycledKg, disposedKg });
-  }
-  if (!sorting.length) return res.status(400).json({ error: "Enter at least one weight." });
-
-  const points = Math.round(
-    sorting.reduce((sum, s) => sum + s.recycledKg * categories.find((c) => c.slug === s.category).points, 0),
-  );
+  const parsed = parseSorting(req.body?.items);
+  if (!parsed) return res.status(400).json({ error: "Enter valid weights." });
   const result = _id && (await requests.updateOne(
     { _id, status: "collected" },
-    { $set: { sorting, points, status: "sorted", sortedAt: new Date() } },
+    { $set: { ...parsed, status: "sorted", sortedAt: new Date() } },
   ));
   if (!result?.matchedCount) return res.status(400).json({ error: "Only collected requests can be sorted." });
-  res.json({ ok: true, points });
+  res.json({ ok: true, points: parsed.points });
+});
+
+router.get("/operators", async (req, res) => {
+  const list = await db.collection("user").find({ role: "operator" }).sort({ name: 1 }).toArray();
+  res.json(list.map((u) => ({ id: String(u._id), name: u.name, email: u.email, phone: u.phone })));
 });
 
 router.get("/reports", async (req, res) => {

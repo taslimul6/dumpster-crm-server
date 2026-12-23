@@ -18,7 +18,6 @@ router.post("/", async (req, res) => {
     userId: req.user.id,
     userName: req.user.name,
     userEmail: req.user.email,
-    customerType: req.user.role === "business" ? "business" : "household",
     categories: selected,
     address: text(body.address),
     phone: text(body.phone, 30),
