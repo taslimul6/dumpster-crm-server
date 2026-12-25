@@ -43,6 +43,10 @@ router.patch("/:id", async (req, res) => {
   const _id = toId(req.params.id);
   const { fields, error } = parse(req.body);
   if (error) return res.status(400).json({ error });
+  const escaped = fields.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (_id && (await categories.findOne({ name: { $regex: `^${escaped}$`, $options: "i" }, _id: { $ne: _id } }))) {
+    return res.status(409).json({ error: "A category with this name already exists." });
+  }
   if (fields.image) fields.image = await upload(fields.image, "categories");
   const result = _id && (await categories.updateOne({ _id }, { $set: fields }));
   if (!result?.matchedCount) return res.status(404).json({ error: "Category not found." });
