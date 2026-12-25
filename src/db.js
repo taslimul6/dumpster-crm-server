@@ -2,8 +2,16 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
-mongoose.connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DB || "dumpster", serverSelectionTimeoutMS: 5000 })
-  .catch((err) => console.error("Could not connect to MongoDB:", err.message));
+// Mongoose does not retry a failed first connection, so each request makes sure there is one.
+let pending;
+function connect() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  pending ||= mongoose
+    .connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DB || "dumpster", serverSelectionTimeoutMS: 15000 })
+    .finally(() => { pending = null; });
+  return pending;
+}
+connect().catch((err) => console.error("Could not connect to MongoDB:", err.message));
 
 const options = { versionKey: false, minimize: false };
 const sub = (fields) => new Schema(fields, { _id: false });
@@ -65,6 +73,7 @@ const user = schema({
 }, { strict: false });
 
 module.exports = {
+  connect,
   client: { close: () => mongoose.disconnect() },
   db: mongoose.connection,
   ObjectId: mongoose.Types.ObjectId,

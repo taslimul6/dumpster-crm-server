@@ -8,6 +8,7 @@ if (!process.env.MONGODB_URI) {
 const express = require("express");
 const cors = require("cors");
 const { requireAuth, requireRole } = require("./auth");
+const { connect } = require("./db");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -22,6 +23,10 @@ app.use("/api/profile", express.json({ limit: "1mb" }));
 app.use(express.json({ limit: "50kb" }));
 
 app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+app.use(async (req, res, next) => {
+  await connect(); // a failure goes to the error handler below
+  next();
+});
 app.use("/api/stats", require("./routes/stats"));
 app.use("/api/categories", require("./routes/categories"));
 app.use("/api/areas", require("./routes/areas"));
