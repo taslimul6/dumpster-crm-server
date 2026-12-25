@@ -63,6 +63,9 @@ router.post("/", async (req, res) => {
   if (!info.address || !info.phone || !info.timeSlot) {
     return res.status(400).json({ error: "Address, phone and time slot are required." });
   }
+  if (!/^\+?[0-9\s-]{7,15}$/.test(info.phone)) {
+    return res.status(400).json({ error: "Enter a valid phone number." });
+  }
   const area = await areas.findOne({ name: info.area, active: true });
   if (!area) {
     return res.status(400).json({ error: "Choose an active service area." });
