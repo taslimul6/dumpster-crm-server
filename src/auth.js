@@ -1,9 +1,13 @@
-const { createRemoteJWKSet, jwtVerify } = require("jose");
 const { users } = require("./db");
 const { toId } = require("./validate");
 
 const AUTH_URL = process.env.AUTH_URL || "http://localhost:3000";
-const jwks = createRemoteJWKSet(new URL(`${AUTH_URL}/api/auth/jwks`));
+
+// jose is an ES module, and Vercel's Node loader cannot require() it.
+const verifier = import("jose").then(({ createRemoteJWKSet, jwtVerify }) => {
+  const jwks = createRemoteJWKSet(new URL(`${AUTH_URL}/api/auth/jwks`));
+  return (token, options) => jwtVerify(token, jwks, options);
+});
 
 // Verifies the Better Auth JWT (signature, algorithm, issuer, audience, expiry), then reads the
 // user from the database, so a removed, deactivated or demoted account loses access at once.
@@ -12,7 +16,7 @@ async function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ error: "Please log in." });
   let payload;
   try {
-    ({ payload } = await jwtVerify(token, jwks, {
+    ({ payload } = await (await verifier)(token, {
       issuer: AUTH_URL,
       audience: AUTH_URL,
       algorithms: ["EdDSA"],
