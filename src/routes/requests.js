@@ -1,4 +1,5 @@
 const router = require("express").Router();
+const { feeFor } = require("../fee");
 const { randomBytes } = require("crypto");
 const { areas, categories, requests, users } = require("../db");
 const { STATUS, CANCELLABLE, changeStatus } = require("../status");
@@ -89,7 +90,7 @@ router.post("/", async (req, res) => {
     items,
     categories: items.map((i) => i.category),
     estimatedKg: money(items.reduce((sum, i) => sum + i.estimatedKg, 0)),
-    estimatedFee: money(items.reduce((sum, i) => sum + i.estimatedKg * i.unitPrice, 0)),
+    estimatedFee: feeFor(items, "estimatedKg"),
     finalFee: null,
     status: STATUS.REQUESTED,
     paymentStatus: "UNPAID",

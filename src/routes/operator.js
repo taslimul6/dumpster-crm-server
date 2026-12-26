@@ -1,4 +1,5 @@
 const router = require("express").Router();
+const { feeFor } = require("../fee");
 const { centers, categories, requests } = require("../db");
 const { searchRequests } = require("../list");
 const { notify } = require("../notify");
@@ -74,7 +75,7 @@ router.patch("/requests/:id/collect", async (req, res) => {
   const done = await changeStatus(requests, own(req), STATUS.SCHEDULED, STATUS.COLLECTED, {
     items,
     actualKg: round(items.reduce((sum, i) => sum + i.actualKg, 0)),
-    finalFee: round(items.reduce((sum, i) => sum + i.actualKg * i.unitPrice, 0)),
+    finalFee: feeFor(items, "actualKg"),
     collectedDate,
     collectionNotes: text(body.notes, 500),
     proofImage: await upload(body.proofImage, "proofs"),

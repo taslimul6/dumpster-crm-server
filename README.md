@@ -52,4 +52,4 @@ npm run make-admin -- someone@example.com
 
 ## Payments
 
-Stripe is used in test mode, in BDT. Stripe rejects charges below about 50 US cents (roughly ৳60), so smaller bills cannot currently be paid online.
+Stripe is used in test mode, in BDT. Every collection has a minimum fee of ৳100, because Stripe refuses very small charges.

@@ -1,10 +1,11 @@
 const router = require("express").Router();
+const { feeFor } = require("../fee");
 const { randomBytes } = require("crypto");
 const { payments, requests } = require("../db");
 const { settle, close } = require("../settle");
 const { stripe, configured } = require("../stripe");
 const { STATUS } = require("../status");
-const { toId, round } = require("../validate");
+const { toId } = require("../validate");
 
 const apiUrl = () => process.env.API_URL || `http://localhost:${process.env.PORT || 5000}`;
 
@@ -22,7 +23,7 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "You can pay once the final fee is confirmed." });
   }
   // The amount charged must still match the collected weights and saved prices.
-  const expected = round(request.items.reduce((sum, i) => sum + i.actualKg * i.unitPrice, 0));
+  const expected = feeFor(request.items, "actualKg");
   if (!(request.finalFee > 0) || Math.abs(expected - request.finalFee) > 0.01) {
     return res.status(409).json({ error: "The fee does not match the collected quantities. Please contact support." });
   }
